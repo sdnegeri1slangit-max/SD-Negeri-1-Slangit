@@ -15,6 +15,9 @@ import Contact from './components/Contact';
 import AdminPanel from './components/AdminPanel';
 import { Award, ChevronUp, BookOpen, Key, Facebook, Instagram, Youtube } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { db } from './firebase';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { Staff } from './types';
 
 // Default static fallbacks
 import {
@@ -111,6 +114,63 @@ export default function App() {
 
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // --- Real-Time Firestore Sync Listener across all devices ---
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, 'school_data'), (snapshot) => {
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        if (!data) return;
+        
+        switch (doc.id) {
+          case 'hero':
+            setHeroData(prev => ({ ...prev, ...data }));
+            break;
+          case 'headmaster':
+            setHeadmaster(prev => ({ ...prev, ...data } as Staff));
+            break;
+          case 'stats':
+            if (Array.isArray(data.items)) {
+              setStats(data.items);
+            }
+            break;
+          case 'contact':
+            setContact(prev => ({ ...prev, ...data }));
+            break;
+          case 'vision_and_missions':
+            setVisionAndMissions(prev => ({ ...prev, ...data }));
+            break;
+          case 'portal_urls':
+            setPortalUrls(prev => ({ ...prev, ...data }));
+            break;
+          case 'school_logo':
+            if (data.base64 !== undefined) {
+              setSchoolLogo(data.base64);
+            }
+            break;
+          case 'news':
+            if (Array.isArray(data.items)) {
+              setNews(data.items);
+            }
+            break;
+          case 'events':
+            if (Array.isArray(data.items)) {
+              setEvents(data.items);
+            }
+            break;
+          case 'facilities':
+            if (Array.isArray(data.items)) {
+              setFacilities(data.items);
+            }
+            break;
+        }
+      });
+    }, (error) => {
+      console.warn("Firestore status listener guest restriction or offline fallback:", error);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   const handleNavigate = (sectionId: string) => {

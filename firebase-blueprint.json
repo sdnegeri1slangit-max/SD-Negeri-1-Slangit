@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "Hero": {
+      "title": "School Hero Data",
+      "description": "Information displayed on the home page banner, including accreditation, NPSN, and school system",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "tagline": { "type": "string" },
+        "accreditation": { "type": "string" },
+        "schoolId": { "type": "string" },
+        "sistemSekolah": { "type": "string" },
+        "bannerImage": { "type": "string" }
+      },
+      "required": ["title", "subtitle", "tagline", "accreditation", "schoolId", "sistemSekolah"]
+    },
+    "Headmaster": {
+      "title": "Headmaster Profile",
+      "description": "Details about the headmaster, including NIP and Masa Bakti",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "avatar": { "type": "string" },
+        "quote": { "type": "string" },
+        "nip": { "type": "string" },
+        "masaBakti": { "type": "string" }
+      },
+      "required": ["name", "role", "quote"]
+    },
+    "Contact": {
+      "title": "School Contact Details",
+      "description": "Official school contact details, address, emails, and phone numbers",
+      "type": "object",
+      "properties": {
+        "npsn": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "workHours": { "type": "string" },
+        "mapEmbedUrl": { "type": "string" },
+        "facebook": { "type": "string" },
+        "instagram": { "type": "string" },
+        "youtube": { "type": "string" }
+      },
+      "required": ["npsn", "address", "email", "phone", "whatsapp", "workHours"]
+    },
+    "SchoolStats": {
+      "title": "School Stats Wrapper",
+      "description": "Wrapper for school statistical data array",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": ["items"]
+    },
+    "VisionMissions": {
+      "title": "Vision and Missions",
+      "description": "The official vision statement and list of missions of the school",
+      "type": "object",
+      "properties": {
+        "vision": { "type": "string" },
+        "missions": {
+          "type": "array"
+        }
+      },
+      "required": ["vision", "missions"]
+    },
+    "PortalUrls": {
+      "title": "Portal URLs",
+      "description": "The external iframe or routing links for school portal systems",
+      "type": "object",
+      "properties": {
+        "rapor": { "type": "string" },
+        "ijazah": { "type": "string" },
+        "dapodik": { "type": "string" },
+        "bosp": { "type": "string" }
+      },
+      "required": ["rapor", "ijazah", "dapodik", "bosp"]
+    },
+    "SchoolLogo": {
+      "title": "School Logo Wrapper",
+      "description": "The base64 encoded or URL representation of the official school logo",
+      "type": "object",
+      "properties": {
+        "base64": { "type": "string" }
+      },
+      "required": ["base64"]
+    },
+    "NewsData": {
+      "title": "News Data Wrapper",
+      "description": "Wrapper for list of school news items",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": ["items"]
+    },
+    "EventsData": {
+      "title": "Events Data Wrapper",
+      "description": "Wrapper for list of school calendar events",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": ["items"]
+    },
+    "FacilitiesData": {
+      "title": "Facilities Data Wrapper",
+      "description": "Wrapper for list of school facilities and galleries",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        }
+      },
+      "required": ["items"]
+    }
+  },
+  "firestore": {
+    "/school_data/hero": {
+      "schema": "Hero",
+      "description": "Details displayed in the school hero section"
+    },
+    "/school_data/headmaster": {
+      "schema": "Headmaster",
+      "description": "Details about the school's principal"
+    },
+    "/school_data/contact": {
+      "schema": "Contact",
+      "description": "General email, phones, and physical location mapping"
+    },
+    "/school_data/stats": {
+      "schema": "SchoolStats",
+      "description": "Statistical counts (Active Students, Teachers, Classes)"
+    },
+    "/school_data/vision_and_missions": {
+      "schema": "VisionMissions",
+      "description": "Mission objectives and core vision text"
+    },
+    "/school_data/portal_urls": {
+      "schema": "PortalUrls",
+      "description": "Registered system link configurations"
+    },
+    "/school_data/school_logo": {
+      "schema": "SchoolLogo",
+      "description": "Encoded picture bytes of the emblem"
+    },
+    "/school_data/news": {
+      "schema": "NewsData",
+      "description": "Articles, achievements, and announcements"
+    },
+    "/school_data/events": {
+      "schema": "EventsData",
+      "description": "Scheduled dates, times, and agendas"
+    },
+    "/school_data/facilities": {
+      "schema": "FacilitiesData",
+      "description": "Photos and labels of interactive locations"
+    }
+  }
+}

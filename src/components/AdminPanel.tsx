@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { auth, signInWithGoogle, syncToFirestore } from '../firebase';
 import { 
   Lock, 
   Settings, 
@@ -76,6 +77,36 @@ export default function AdminPanel({
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return sessionStorage.getItem('sdn1slangit_admin_auth') === 'true';
   });
+  const [googleUser, setGoogleUser] = useState<any>(auth.currentUser);
+
+  useEffect(() => {
+    const unsubscribe = auth.onAuthStateChanged((user) => {
+      setGoogleUser(user);
+      if (user && user.email === "sdnegeri1slangit@gmail.com") {
+        setIsAuthenticated(true);
+        sessionStorage.setItem('sdn1slangit_admin_auth', 'true');
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const user = await signInWithGoogle();
+      setGoogleUser(user);
+      if (user.email === "sdnegeri1slangit@gmail.com") {
+        setIsAuthenticated(true);
+        sessionStorage.setItem('sdn1slangit_admin_auth', 'true');
+        triggerToast('✓ Berhasil masuk & tersinkronisasi sebagai Admin Resmi SDN 1 Slangit!');
+      } else {
+        triggerToast(`✓ Masuk sukses dengan Google, tetapi email Anda (${user.email}) tidak terdaftar sebagai admin utama untuk menulis di cloud.`);
+      }
+    } catch (err: any) {
+      console.error(err);
+      triggerToast(`⚠️ Gagal masuk via Google: ${err.message || err}`);
+    }
+  };
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -102,6 +133,8 @@ export default function AdminPanel({
   const [dapodikUrl, setDapodikUrl] = useState(portalUrls.dapodik);
   const [bospUrl, setBospUrl] = useState(portalUrls.bosp);
   const [embedCopied, setEmbedCopied] = useState(false);
+  const [embedPlatform, setEmbedPlatform] = useState<'sites' | 'blogspot' | 'wordpress' | 'github'>('sites');
+  const [embedStyle, setEmbedStyle] = useState<'card' | 'fullscreen'>('card');
 
   // Vision & Missions states
   const [pVision, setPVision] = useState(visionAndMissions.vision);
@@ -252,7 +285,13 @@ export default function AdminPanel({
     setContact(updatedContact);
     localStorage.setItem('sdn1slangit_school_contact', JSON.stringify(updatedContact));
 
-    triggerToast('✓ Informasi profil umum sekolah berhasil dimutakhirkan!');
+    // Sync directly to Cloud (Firestore)
+    syncToFirestore('hero', updatedHero);
+    syncToFirestore('headmaster', updatedKepsek);
+    syncToFirestore('stats', { items: updatedStats });
+    syncToFirestore('contact', updatedContact);
+
+    triggerToast('✓ Informasi profil umum sekolah berhasil dimutakhirkan & dialirkan ke cloud!');
   };
 
   // Save or Create news item
@@ -287,7 +326,8 @@ export default function AdminPanel({
       });
       setNews(updatedNews);
       localStorage.setItem('sdn1slangit_news_data', JSON.stringify(updatedNews));
-      triggerToast('✓ Berita sekolah berhasil diedit!');
+      syncToFirestore('news', { items: updatedNews });
+      triggerToast('✓ Berita sekolah berhasil diedit & tersinkronisasi!');
     } else {
       // Create new news
       const newItem: NewsItem = {
@@ -297,12 +337,13 @@ export default function AdminPanel({
         date: todayString,
         summary: newsSummary,
         content: newsContent,
-        image: newsImage || 'https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?auto=format&fit=crop&q=80&w=600&h=400'
+        image: newsImage || 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&q=80&w=600&h=400'
       };
       const updatedNews = [newItem, ...news];
       setNews(updatedNews);
       localStorage.setItem('sdn1slangit_news_data', JSON.stringify(updatedNews));
-      triggerToast('✓ Berita baru berhasil dipublikasikan!');
+      syncToFirestore('news', { items: updatedNews });
+      triggerToast('✓ Berita baru berhasil dipublikasikan & tersinkronisasi!');
     }
 
     // Reset Form fields
@@ -329,6 +370,7 @@ export default function AdminPanel({
       const filtered = news.filter(item => item.id !== id);
       setNews(filtered);
       localStorage.setItem('sdn1slangit_news_data', JSON.stringify(filtered));
+      syncToFirestore('news', { items: filtered });
       triggerToast('✓ Berita berhasil dihapus.');
     }
   };
@@ -359,6 +401,7 @@ export default function AdminPanel({
       });
       setEvents(updatedEvents);
       localStorage.setItem('sdn1slangit_events_data', JSON.stringify(updatedEvents));
+      syncToFirestore('events', { items: updatedEvents });
       triggerToast('✓ Agenda sekolah berhasil diubah!');
     } else {
       // Create
@@ -373,6 +416,7 @@ export default function AdminPanel({
       const updatedEvents = [...events, newEvent];
       setEvents(updatedEvents);
       localStorage.setItem('sdn1slangit_events_data', JSON.stringify(updatedEvents));
+      syncToFirestore('events', { items: updatedEvents });
       triggerToast('✓ Kegiatan agenda sekolah sukses ditambahkan!');
     }
 
@@ -401,6 +445,7 @@ export default function AdminPanel({
       const filtered = events.filter(ev => ev.id !== id);
       setEvents(filtered);
       localStorage.setItem('sdn1slangit_events_data', JSON.stringify(filtered));
+      syncToFirestore('events', { items: filtered });
       triggerToast('✓ Kegiatan berhasil dihapus.');
     }
   };
@@ -414,7 +459,8 @@ export default function AdminPanel({
     };
     setVisionAndMissions(updated);
     localStorage.setItem('sdn1slangit_vision_missions_data', JSON.stringify(updated));
-    triggerToast('✓ Visi & Misi sekolah berhasil dimutakhirkan!');
+    syncToFirestore('vision_and_missions', updated);
+    triggerToast('✓ Visi & Misi sekolah berhasil dimutakhirkan & disimpan ke cloud!');
   };
 
   // Save Portal URLs Handler
@@ -428,7 +474,8 @@ export default function AdminPanel({
     };
     setPortalUrls(updated);
     localStorage.setItem('sdn1slangit_portal_urls', JSON.stringify(updated));
-    triggerToast('✓ Tautan Portal Digital berhasil diperbarui!');
+    syncToFirestore('portal_urls', updated);
+    triggerToast('✓ Tautan Portal Digital berhasil diperbarui & disimpan ke cloud!');
   };
 
   // Google Sites Integration Helpers
@@ -437,7 +484,12 @@ export default function AdminPanel({
     if (origin.includes('ais-dev-')) {
       origin = origin.replace('ais-dev-', 'ais-pre-');
     }
-    return `<iframe src="${origin}" width="100%" height="800" style="border: none; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.06);" allow="camera; microphone; geolocation"></iframe>`;
+    
+    if (embedStyle === 'fullscreen') {
+      return `<div style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-height: 100vh; margin: 0; padding: 0; overflow: hidden; z-index: 999999;"><iframe src="${origin}" style="width: 100%; height: 100%; min-height: 100vh; border: none; overflow: auto; display: block;" allow="camera; microphone; geolocation; autoplay; clipboard-write;" loading="lazy"></iframe></div>`;
+    }
+    
+    return `<iframe src="${origin}" width="100%" height="850" style="border: none; border-radius: 12px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1); overflow: auto;" allow="camera; microphone; geolocation; autoplay; clipboard-write;" loading="lazy"></iframe>`;
   };
 
   const handleCopyEmbedCode = () => {
@@ -550,6 +602,7 @@ export default function AdminPanel({
       });
       setFacilities(updated);
       localStorage.setItem('sdn1slangit_facilities_data', JSON.stringify(updated));
+      syncToFirestore('facilities', { items: updated });
       triggerToast('✓ Fasilitas berhasil diubah!');
     } else {
       // Add Facility
@@ -562,6 +615,7 @@ export default function AdminPanel({
       const updated = [...facilities, newF];
       setFacilities(updated);
       localStorage.setItem('sdn1slangit_facilities_data', JSON.stringify(updated));
+      syncToFirestore('facilities', { items: updated });
       triggerToast('✓ Fasilitas baru berhasil ditambahkan!');
     }
 
@@ -588,6 +642,7 @@ export default function AdminPanel({
       const filtered = facilities.filter(f => f.id !== id);
       setFacilities(filtered);
       localStorage.setItem('sdn1slangit_facilities_data', JSON.stringify(filtered));
+      syncToFirestore('facilities', { items: filtered });
       triggerToast('✓ Fasilitas berhasil dihapus.');
     }
   };
@@ -678,7 +733,22 @@ export default function AdminPanel({
                 type="submit"
                 className="w-full bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm py-3 rounded-lg shadow-md transition-colors cursor-pointer"
               >
-                Masuk Sekarang
+                Masuk Sekarang (Akses Lokal)
+              </button>
+
+              <div className="flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200"></div>
+                <span className="px-3 text-[9px] uppercase font-bold text-slate-400 font-mono tracking-wider">ATAU SINKRON CLOUD</span>
+                <div className="flex-grow border-t border-slate-200"></div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="w-full flex items-center justify-center gap-2.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs py-2.5 rounded-lg shadow-xs transition-colors cursor-pointer"
+              >
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="h-4.5 w-4.5 shrink-0" />
+                <span>Masuk dengan Google Admin ({googleUser?.email ? "Aktif" : "sdnegeri1slangit@gmail.com"})</span>
               </button>
             </form>
           </div>
@@ -689,14 +759,30 @@ export default function AdminPanel({
             {/* LHS Control Dashboard Tabs Sidebar */}
             <div className="w-full md:w-64 bg-slate-50 border-r border-slate-200 p-4 shrink-0 flex flex-col justify-between">
               <div className="space-y-4">
-                <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-xl flex items-center space-x-2.5">
-                  <div className="h-9 w-9 bg-blue-700 rounded-full flex items-center justify-center text-white text-xs font-bold font-mono">
-                    OP
+                <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-xl flex flex-col gap-2">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="h-9 w-9 bg-blue-700 rounded-full flex items-center justify-center text-white text-xs font-bold font-mono">
+                      {googleUser ? "G" : "OP"}
+                    </div>
+                    <div className="overflow-hidden">
+                      <span className="text-[9px] uppercase font-mono font-bold text-slate-400">AKTIF AS</span>
+                      <p className="text-xs font-extrabold text-[#111] truncate">{googleUser?.displayName || "Operator Utama"}</p>
+                    </div>
                   </div>
-                  <div className="overflow-hidden">
-                    <span className="text-[9px] uppercase font-mono font-bold text-slate-400">AKTIF AS</span>
-                    <p className="text-xs font-extrabold text-[#111] truncate">Operator Utama</p>
-                  </div>
+                  {googleUser ? (
+                    <div className="text-[9.5px] border-t border-blue-100 pt-1.5 font-mono text-emerald-700 font-bold leading-snug">
+                      🟢 Cloud Sync Aktif: <br />
+                      <span className="text-slate-500 font-medium block truncate" title={googleUser.email}>{googleUser.email}</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      className="w-full mt-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-705 font-bold text-[9px] font-mono py-1 rounded transition-colors text-center cursor-pointer"
+                    >
+                      Hubung Google Cloud
+                    </button>
+                  )}
                 </div>
 
                 {/* Tab Navigation buttons */}
@@ -863,7 +949,8 @@ export default function AdminPanel({
                             onChange={(e) => handleFileChange(e, (base64) => {
                               setSchoolLogo(base64);
                               localStorage.setItem('sdn1slangit_school_logo', base64);
-                              triggerToast('✓ Logo sekolah berhasil diunggah secara lokal.');
+                              syncToFirestore('school_logo', { base64 });
+                              triggerToast('✓ Logo sekolah berhasil diunggah secara lokal & cloud.');
                             })}
                           />
                           <p className="text-[9.5px] text-slate-400 block font-light leading-snug">
@@ -876,7 +963,8 @@ export default function AdminPanel({
                             onClick={() => {
                               setSchoolLogo('');
                               localStorage.removeItem('sdn1slangit_school_logo');
-                              triggerToast('✓ Logo sekolah dikembalikan ke bawaan.');
+                              syncToFirestore('school_logo', { base64: '' });
+                              triggerToast('✓ Logo sekolah dikembalikan ke bawaan & dihapus dari cloud.');
                             }}
                             className="bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 text-[10px] font-bold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
                           >
@@ -1583,40 +1671,207 @@ export default function AdminPanel({
                   </div>
                 </form>
 
-                {/* INTEGRASI GOOGLE SITES CARD */}
-                <div className="mt-8 border-t border-slate-200 pt-6 space-y-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="bg-blue-100 text-blue-800 p-2 rounded-xl">
-                      <Code className="h-4.5 w-4.5" />
+                {/* INTEGRASI PORTAL KE PLATFORM LAIN (GOOGLE SITES, BLOGSPOT, WORDPRESS, GITHUB) */}
+                <div className="mt-8 border-t border-slate-200 pt-6 space-y-5">
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="bg-blue-100 text-blue-800 p-2 rounded-xl">
+                        <Code className="h-4.5 w-4.5" />
+                      </div>
+                      <div>
+                        <h4 className="font-sans font-bold text-slate-900 text-xs md:text-sm uppercase tracking-tight">Integrasi & Pemasangan Portal Sekolah</h4>
+                        <p className="text-[10.5px] text-slate-500 font-light font-sans mt-0.5">Sematkan seluruh portal web SDN 1 Slangit ini langsung ke platform web pilihan Anda.</p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="font-sans font-bold text-slate-900 text-xs md:text-sm uppercase tracking-tight">Integrasi & Pemasangan Google Sites</h4>
-                      <p className="text-[10.5px] text-slate-500 font-light font-sans mt-0.5">Sematkan seluruh portal web SDN 1 Slangit ini langsung ke Google Sites Sekolah Anda agar dapat diakses satu pintu.</p>
+
+                    {/* Platform Selector Tabs */}
+                    <div className="flex flex-wrap bg-slate-100 p-1 rounded-lg gap-1 border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => setEmbedPlatform('sites')}
+                        className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedPlatform === 'sites' ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-950'
+                        }`}
+                      >
+                        Google Sites
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmbedPlatform('blogspot')}
+                        className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedPlatform === 'blogspot' ? 'bg-blue-705 text-white shadow-xs' : 'text-slate-600 hover:text-slate-950'
+                        }`}
+                      >
+                        Blogger / Blogspot
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmbedPlatform('wordpress')}
+                        className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedPlatform === 'wordpress' ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-950'
+                        }`}
+                      >
+                        WordPress.com
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmbedPlatform('github')}
+                        className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedPlatform === 'github' ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-950'
+                        }`}
+                      >
+                        GitHub Pages
+                      </button>
                     </div>
                   </div>
 
-                  {/* Steps Guide */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/75 border border-slate-200 rounded-xl p-4 text-[11px] text-slate-650 leading-relaxed font-sans">
-                    <div className="space-y-2">
-                      <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block">Langkah 1 & 2:</span>
-                      <p className="flex gap-1.5 leading-normal">
-                        <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">1</span>
-                        <span>Klik tombol <strong>"Salin Kode Otomatis"</strong> di bawah untuk menyalin kode iFrame dengan aman.</span>
-                      </p>
-                      <p className="flex gap-1.5 leading-normal">
-                        <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">2</span>
-                        <span>Buka editor halaman web Anda di dashboard <strong>Google Sites</strong>.</span>
-                      </p>
+                  {/* iFrame Layout Style Selection */}
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="block text-[10.5px] font-extrabold text-slate-800">Gaya Tampilan Output iFrame:</span>
+                      <span className="block text-[9.5px] text-slate-500 font-light">Pilih metode rendering iFrame yang paling cocok agar tidak ada error pemotongan scrollbar.</span>
                     </div>
-                    <div className="space-y-2">
-                      <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block">Langkah 3 & 4:</span>
-                      <p className="flex gap-1.5 leading-normal">
-                        <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">3</span>
-                        <span>Klik panel menu <strong>"Sematkan (Embed)"</strong> di sebelah kanan → pilih tab <strong>"Sematkan Kode / Embed Code"</strong>.</span>
-                      </p>
-                      <p className="flex gap-1.5 leading-normal">
-                        <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">4</span>
-                        <span>Tempelkan kode yang disalin, klik <strong>Berikutnya</strong>, lalu tekan <strong>Publikasikan</strong>. Selesai!</span>
+
+                    <div className="flex bg-white p-0.5 border border-slate-200 rounded-lg shrink-0 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setEmbedStyle('card')}
+                        className={`px-3 py-1 text-[9.5px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedStyle === 'card' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        Gaya Box/Card (Tinggi 850px)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmbedStyle('fullscreen')}
+                        className={`px-3 py-1 text-[9.5px] font-bold rounded-md transition-all cursor-pointer ${
+                          embedStyle === 'fullscreen' ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900'
+                        }`}
+                      >
+                        Satu Halaman Penuh (Fullscreen)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Steps Guide dynamically rendered based on selected platform */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/75 border border-slate-200 rounded-xl p-4 text-[11px] text-slate-650 leading-relaxed font-sans">
+                    {embedPlatform === 'sites' && (
+                      <>
+                        <div className="space-y-2">
+                          <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block text-blue-800">Sematkan di Google Sites:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">1</span>
+                            <span>Pilih jenis tampilan (Card / Fullscreen) lalu salin kode otomatis di bawah.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">2</span>
+                            <span>Buka menu pengeditan halaman di <strong>Google Sites</strong> sekolah Anda.</span>
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <span className="font-semibold text-slate-600 font-mono text-[9.5px] uppercase block">Selanjutnya:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">3</span>
+                            <span>Klik <strong>"Sematkan (Embed)"</strong> → tab <strong>"Sematkan Kode (Embed Code)"</strong>.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-blue-50 text-blue-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">4</span>
+                            <span>Paste kode tersebut, tekan <strong>Berikutnya</strong>, lalu klik <strong>Terapkan / Publikasikan</strong>.</span>
+                          </p>
+                        </div>
+                      </>
+                    )}
+
+                    {embedPlatform === 'blogspot' && (
+                      <>
+                        <div className="space-y-2">
+                          <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block text-amber-850">Sematkan di Blogger / Blogspot:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-amber-50 text-amber-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">1</span>
+                            <span>Masuk ke panel **Blogger.com**, klik **Halaman (Pages)** lalu pilih **Halaman Baru** atau edit widget di **Tata Letak (Layout)**.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-amber-50 text-amber-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">2</span>
+                            <span>Ubah mode penulisan dari "Tampilan Menulis (Compose View)" ke **"Tampilan HTML (HTML View)"** menggunakan tombol ikon pensil di pojok kiri atas.</span>
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <span className="font-semibold text-slate-600 font-mono text-[9.5px] uppercase block">Selanjutnya:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-amber-50 text-amber-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">3</span>
+                            <span>Tempelkan (Paste) seluruh kode iFrame yang telah disalin dari tombol otomatis di bawah ke halaman HTML.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-amber-50 text-amber-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">4</span>
+                            <span>Simpan atau klik **Publikasikan**. Platform Blogger akan langsung mempersembahkan portal sekolah secara mulus tanpa error.</span>
+                          </p>
+                        </div>
+                      </>
+                    )}
+
+                    {embedPlatform === 'wordpress' && (
+                      <>
+                        <div className="space-y-2">
+                          <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block text-teal-850">Sematkan di WordPress.com:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-teal-50 text-teal-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">1</span>
+                            <span>Masuk ke dashboard **WordPress.com**, pilih **Pages (Halaman)** → **Tulis Halaman Baru**.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-teal-50 text-teal-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">2</span>
+                            <span>Di dalam editor blok (Gutenberg), klik tombol **(+) Tambah Blok** atau langsung ketikkan rumus singkat `/html`.</span>
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <span className="font-semibold text-slate-600 font-mono text-[9.5px] uppercase block">Selanjutnya:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-teal-50 text-teal-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">3</span>
+                            <span>Pilih blok **Custom HTML** (atau HTML Khusus), lalu masukkan kode hasil salinan dari bagian bawah.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-teal-50 text-teal-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">4</span>
+                            <span>Klik tombol **Pratinjau (Preview)** untuk memastikan portal telah tampil elegan, lalu tekan **Terbitkan (Publish)**.</span>
+                          </p>
+                        </div>
+                      </>
+                    )}
+
+                    {embedPlatform === 'github' && (
+                      <>
+                        <div className="space-y-2">
+                          <span className="font-bold text-slate-700 font-mono text-[9.5px] uppercase block text-purple-800">Sematkan di GitHub Pages:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-purple-50 text-purple-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">1</span>
+                            <span>Buka repositori GitHub Pages sekolah Anda, buat file baru bernama `index.html` (atau perbarui isi utama file Anda).</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-purple-50 text-purple-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">2</span>
+                            <span>Kami menyarankan memilih opsi **"Tampilan Penuh (Fullscreen)"** untuk dipasang ke GitHub Pages agar portal bekerja mandiri.</span>
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          <span className="font-semibold text-slate-600 font-mono text-[9.5px] uppercase block">Selanjutnya:</span>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-purple-50 text-purple-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">3</span>
+                            <span>Paste kode iFrame fullscreen ke dalam file `index.html` GitHub secara keseluruhan.</span>
+                          </p>
+                          <p className="flex gap-1.5 leading-normal">
+                            <span className="font-mono bg-purple-50 text-purple-700 font-bold w-4.5 h-4.5 rounded-full flex items-center justify-center text-[9px] shrink-0">4</span>
+                            <span>Lakukan **Commit & Push** file tersebut. Tunggu 1 menit, dan main portal sekolah akan terbit bersih di subdomain `github.io` Anda tanpa cacat.</span>
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Notes about Custom Domain mapping */}
+                  <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-3 text-[10px] text-blue-900 leading-relaxed font-sans flex items-start gap-2">
+                    <span className="text-xs">💡</span>
+                    <div>
+                      <p className="font-extrabold mb-0.5">Ingin Menggunakan Domain Sekolah Sendiri secara Mandiri (misal: sdn1slangit.sch.id)?</p>
+                      <p className="font-normal text-slate-600">
+                        Sangat mudah! Cukup hubungi penyedia layanan domain/hosting Anda (Rumahweb, Niagahoster, Domainesia, dll.) lalu tambahkan DNS Record berjenis **CNAME** yang mengarah langsung ke URL portal ini, atau aktifkan metode **Domain Forwarding / URL Masking** agar portal ini tampil penuh di bawah nama domain resmi SDN 1 Slangit.
                       </p>
                     </div>
                   </div>
@@ -1624,7 +1879,9 @@ export default function AdminPanel({
                   {/* Copy Embed Container */}
                   <div className="bg-slate-900 rounded-xl p-3.5 flex flex-col sm:flex-row items-center gap-3 border border-slate-950">
                     <div className="flex-grow w-full">
-                      <span className="block text-[8.5px] uppercase font-mono font-bold text-slate-400 mb-1">Kode iFrame Sistem Semat (Otomatis):</span>
+                      <span className="block text-[8.5px] uppercase font-mono font-bold text-slate-400 mb-1">
+                        Kode iFrame Hasil Konfigurasi ({embedPlatform.toUpperCase()} - {embedStyle === 'fullscreen' ? 'FULLSCREEN' : 'CARD'}):
+                      </span>
                       <input
                         type="text"
                         readOnly
@@ -1636,10 +1893,10 @@ export default function AdminPanel({
                     <button
                       type="button"
                       onClick={handleCopyEmbedCode}
-                      className="w-full sm:w-auto shrink-0 bg-blue-600 hover:bg-blue-750 text-white font-bold text-xs py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                      className="w-full sm:w-auto shrink-0 bg-blue-600 hover:bg-blue-750 text-white font-bold text-xs py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer animate-pulse-subtle"
                     >
-                      {embedCopied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
-                      <span>{embedCopied ? 'Tersalin!' : 'Salin Kode Otomatis'}</span>
+                      {embedCopied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4 text-white" />}
+                      <span>{embedCopied ? 'Tersalin!' : 'Salin Kode Sematan'}</span>
                     </button>
                   </div>
                 </div>
