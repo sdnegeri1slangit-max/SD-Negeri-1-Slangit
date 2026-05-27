@@ -1,0 +1,6 @@
+{
+  "name": "SD Negeri 1 Slangit",
+  "description": "Website resmi SD Negeri 1 Slangit - Cerdas, Berkarakter, dan Berbudaya. Menyediakan informasi profil sekola, pendaftaran siswa baru, berita, dan fasilitas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
